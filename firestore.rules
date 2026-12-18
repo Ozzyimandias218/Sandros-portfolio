@@ -1,0 +1,105 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        ('email' in request.auth.token && request.auth.token.email == 'aleksandre.shanidze.1@btu.edu.ge') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'authorName',
+          'reviewerType',
+          'companyOrRole',
+          'rating',
+          'message',
+          'status',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'authorName',
+          'reviewerType',
+          'companyOrRole',
+          'rating',
+          'message',
+          'status',
+          'createdAt'
+        ])
+        && data.authorName is string
+        && data.authorName.size() >= 2
+        && data.authorName.size() <= 80
+        && data.authorName.trim().size() >= 2
+        && data.reviewerType is string
+        && data.reviewerType in ['company', 'colleague', 'friend', 'individual']
+        && data.companyOrRole is string
+        && data.companyOrRole.size() <= 100
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.message is string
+        && data.message.size() >= 8
+        && data.message.size() <= 1000
+        && data.message.trim().size() >= 8
+        && data.status is string
+        && data.status == 'published'
+        && data.createdAt is timestamp;
+    }
+
+    // Locked administrator allowlist (managed only via Firebase Console / Admin backend)
+    match /admins/{userId} {
+      allow read, write: if false;
+    }
+
+    // Public reviews displayed on the "REVIEW" desk notepad (zero PII stored).
+    // Visitors can submit without signing in; strict schema validation, immutable
+    // updates, and admin-only deletion protect published entries.
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId)
+        && resource != null
+        && existing().status == 'published';
+      allow list: if existing().status == 'published'
+        && request.query.limit <= 50;
+
+      allow create: if isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn()
+        && isValidId(reviewId)
+        && isAdmin();
+    }
+  }
+}

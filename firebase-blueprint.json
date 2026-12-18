@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "Review": {
+      "title": "Review",
+      "description": "Public recommendation or review left about Aleksandre Shanidze by a company, colleague, friend, or individual without signing in. Contains no PII (no email, phone, or address). Immutable once published; only an admin may delete.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "description": "Public display name chosen by the person or company representative.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "reviewerType": {
+          "type": "string",
+          "description": "Relationship category of the reviewer.",
+          "enum": ["company", "colleague", "friend", "individual"]
+        },
+        "companyOrRole": {
+          "type": "string",
+          "description": "Optional company name, role, or how they worked with Aleksandre (empty string if omitted).",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Whole-number rating from 1 to 5.",
+          "enum": [1, 2, 3, 4, 5]
+        },
+        "message": {
+          "type": "string",
+          "description": "Public review text written about Aleksandre.",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "description": "Publication visibility marker.",
+          "enum": ["published"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore Timestamp when the review was created (immutable)."
+        }
+      },
+      "required": [
+        "authorName",
+        "reviewerType",
+        "companyOrRole",
+        "rating",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Server-managed administrator role marker document keyed by Firebase UID. Not readable or writable from clients.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Fixed administrator role label.",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Publicly readable, name-only visitor-submitted reviews displayed on the Review desk notepad. Admin-only deletion."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Locked administrator allowlist checked only inside security rules via exists()."
+    }
+  }
+}
